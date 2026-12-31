@@ -3355,6 +3355,18 @@
     "downloadResume": "Download Resume PDF",
     "tamAnalytics": "TAM Analytics",
     "sartAnalytics": "SART Analytics",
+    "sart": {
+      "task": "Task",
+      "taskFallback": "Task {number}",
+      "allTasks": "All tasks",
+      "taskComparison": "Comparison by task",
+      "responses": "Responses",
+      "demand": "Demand",
+      "supply": "Supply",
+      "understanding": "Understanding",
+      "saScore": "SA Score",
+      "noAnswers": "There are no SART answers to show yet."
+    },
     "generalAnalytics": "General Analytics",
     "individualAnalytics": "Individual Analytics",
     "susAnalytics": "SUS Analytics",

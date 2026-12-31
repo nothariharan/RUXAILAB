@@ -2,12 +2,36 @@
   <v-card class="fill-height" style="border-radius: 0">
     <v-container fluid class="pa-6 fill-height" style="overflow-y: auto">
       <!-- Header Section -->
-      <div class="mb-8">
+      <div class="mb-8 w-100">
         <h1 class="text-h3 font-weight-bold text-primary">SART Analytics</h1>
         <p class="text-h6 text-grey-darken-1">
           Situation Awareness insights based on Situation Awareness Rating
           Technique
         </p>
+        <v-row v-if="showTaskFilter" class="mt-2">
+          <v-col cols="12" sm="6" md="4">
+            <v-select
+              :model-value="activeTaskIndex"
+              :items="taskFilterOptions"
+              :label="$t('analytics.sart.task')"
+              density="compact"
+              variant="outlined"
+              hide-details
+              prepend-inner-icon="mdi-format-list-checks"
+              data-testid="sart-task-filter"
+              @update:model-value="selectedTaskIndex = $event"
+            />
+          </v-col>
+        </v-row>
+        <v-alert
+          v-if="analytics.responses.length === 0"
+          type="info"
+          variant="tonal"
+          class="mt-4"
+          data-testid="sart-no-answers"
+        >
+          {{ $t('analytics.sart.noAnswers') }}
+        </v-alert>
       </div>
 
       <!-- Overview Cards -->
@@ -113,6 +137,38 @@
                 <v-icon size="24" color="purple"> mdi-brain </v-icon>
               </div>
             </div>
+          </v-card>
+        </v-col>
+      </v-row>
+
+      <!-- Task Comparison -->
+      <v-row v-if="taskComparison.length" class="mb-2">
+        <v-col cols="12">
+          <v-card elevation="2" style="border-radius: 12px">
+            <v-card-title class="text-h5 pa-5">
+              {{ $t('analytics.sart.taskComparison') }}
+            </v-card-title>
+            <v-table data-testid="sart-task-comparison">
+              <thead>
+                <tr>
+                  <th>{{ $t('analytics.sart.task') }}</th>
+                  <th>{{ $t('analytics.sart.responses') }}</th>
+                  <th>{{ $t('analytics.sart.demand') }}</th>
+                  <th>{{ $t('analytics.sart.supply') }}</th>
+                  <th>{{ $t('analytics.sart.understanding') }}</th>
+                  <th>{{ $t('analytics.sart.saScore') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in taskComparison" :key="row.index">
+                  <td>{{ row.title }}</td>
+                  <td>{{ row.totalRespondents }}</td>
+                  <td v-for="(average, column) in row.averages" :key="column">
+                    {{ row.totalRespondents ? average.toFixed(1) : '-' }}
+                  </td>
+                </tr>
+              </tbody>
+            </v-table>
           </v-card>
         </v-col>
       </v-row>
@@ -513,7 +569,7 @@
 
             <!-- Data Table -->
             <v-data-table
-              :headers="tableHeaders"
+              :headers="visibleTableHeaders"
               :items="analytics.responses"
               :items-per-page="10"
               class="elevation-0"
@@ -595,6 +651,9 @@
               </div>
               <div class="text-body-2 text-grey-darken-1">
                 {{ selectedResponse.name }}
+              </div>
+              <div v-if="showTaskFilter" class="text-body-2 text-grey-darken-1">
+                {{ selectedResponse.taskName }}
               </div>
             </div>
             <v-btn icon variant="text" @click="detailsModal = false">
@@ -738,15 +797,26 @@
 </template>
 
 <script setup>
-import { ref, computed, nextTick, watchEffect } from 'vue'
 import {
+  ref,
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  watch,
+  watchEffect,
+} from 'vue'
+import {
+  ALL_SART_TASKS,
   getSARTData,
+  getSARTResponses,
+  getSARTTaskDefinitions,
   sartDimensions,
   getSALevel,
   getSAColor,
   getDimensionColor,
 } from '@/ux/UserTest/utils/sartData'
 import { useStore } from 'vuex'
+import { useI18n } from 'vue-i18n'
 import {
   Chart as ChartJS,
   RadialLinearScale,
@@ -769,6 +839,7 @@ ChartJS.register(
 )
 
 const store = useStore()
+const { t } = useI18n()
 
 const analytics = ref({
   averageSAScore: 0,
@@ -784,6 +855,7 @@ const analytics = ref({
 
 const detailsModal = ref(false)
 const selectedResponse = ref(null)
+const selectedTaskIndex = ref(ALL_SART_TASKS)
 const radarCanvas = ref(null)
 let radarChart = null
 
@@ -802,46 +874,68 @@ const testAnswerDocument = computed(
   () => store.getters.visibleUserAnswers || {},
 )
 
-// Get SART responses from test answers
-const sartData = computed(() =>
-  Object.values(testAnswerDocument.value || {}).flatMap((item, index) => {
-    return Object.values(item.tasks || {})
-      .filter(
-        (task) => test.value?.userTasks?.[task.taskId]?.taskType === 'sart',
-      )
-      .filter(
-        (task) => task.sartAnswers && typeof task.sartAnswers === 'object',
-      )
-      .map((task) => {
-        // Calculate scores for each response
-        const answers = task.sartAnswers || {}
-        const demand =
-          (answers.instability || 0) +
-          (answers.complexity || 0) +
-          (answers.variability || 0)
-        const supply =
-          (answers.arousal || 0) +
-          (answers.concentration || 0) +
-          (answers.division || 0) +
-          (answers.spareCapacity || 0)
-        const understanding =
-          (answers.informationQuantity || 0) +
-          (answers.informationQuality || 0) +
-          (answers.familiarity || 0)
-        const saScore = understanding - demand + supply
-
-        return {
-          ...task,
-          name: item.fullName || `Participant ${index + 1}`,
-          sartAnswers: answers,
-          demand,
-          supply,
-          understanding,
-          saScore,
-        }
-      })
-  }),
+const sartTasks = computed(() =>
+  getSARTTaskDefinitions(test.value.userTasks).map((definition) => ({
+    ...definition,
+    title:
+      definition.task.taskName ||
+      t('analytics.sart.taskFallback', { number: definition.index + 1 }),
+  })),
 )
+const showTaskFilter = computed(() => sartTasks.value.length > 1)
+const taskFilterOptions = computed(() => [
+  { title: t('analytics.sart.allTasks'), value: ALL_SART_TASKS },
+  ...sartTasks.value.map(({ title, index }) => ({ title, value: index })),
+])
+// A selected task that no longer exists falls back to all tasks.
+const activeTaskIndex = computed(() =>
+  sartTasks.value.some(({ index }) => index === selectedTaskIndex.value)
+    ? selectedTaskIndex.value
+    : ALL_SART_TASKS,
+)
+const comparesTasks = computed(
+  () => showTaskFilter.value && activeTaskIndex.value === ALL_SART_TASKS,
+)
+const visibleTableHeaders = computed(() =>
+  comparesTasks.value
+    ? [
+        { title: t('analytics.sart.task'), key: 'taskName', sortable: true },
+        ...tableHeaders,
+      ]
+    : tableHeaders,
+)
+
+const sartData = computed(() =>
+  getSARTResponses(
+    testAnswerDocument.value,
+    sartTasks.value,
+    activeTaskIndex.value,
+  ).map((response) => ({
+    ...response,
+    taskName: sartTasks.value.find(({ index }) => index === response.taskIndex)
+      .title,
+  })),
+)
+
+const taskComparison = computed(() => {
+  if (!comparesTasks.value) return []
+  return sartTasks.value.map(({ title, index }) => {
+    const data = getSARTData(
+      sartData.value.filter(({ taskIndex }) => taskIndex === index),
+    )
+    return {
+      index,
+      title,
+      totalRespondents: data.totalRespondents,
+      averages: [
+        data.averageDemand,
+        data.averageSupply,
+        data.averageUnderstanding,
+        data.averageSAScore,
+      ],
+    }
+  })
+})
 
 // Filter dimensions by category
 const demandDimensions = computed(() => {
@@ -908,6 +1002,11 @@ function openDetailsModal(response) {
   selectedResponse.value = response
   detailsModal.value = true
 }
+
+watch(activeTaskIndex, () => {
+  detailsModal.value = false
+  selectedResponse.value = null
+})
 
 // FIXED: Correct demand score ranges (3-21: 3 dimensions × 1-7)
 function getDemandColor(score) {
@@ -993,6 +1092,8 @@ watchEffect(async () => {
   await nextTick()
   createRadarChart()
 })
+
+onBeforeUnmount(() => radarChart?.destroy())
 </script>
 
 <style scoped>

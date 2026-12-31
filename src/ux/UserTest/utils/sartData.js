@@ -1,3 +1,10 @@
+import {
+  getTaskAnswerForDefinition,
+  getTaskDefinitionsOfType,
+} from './taskDefinitions'
+
+export const ALL_SART_TASKS = 'all'
+
 // Utility functions for SART data processing
 export const sartDimensions = [
   {
@@ -61,6 +68,58 @@ export const sartDimensions = [
     category: 'understanding',
   },
 ]
+
+export function getSARTTaskDefinitions(userTasks) {
+  return getTaskDefinitionsOfType(userTasks, 'sart')
+}
+
+// Saving progress stores neutral scores for tasks the participant has not
+// reached yet, so an untouched form is not an answer.
+function isUntouchedSART({ sartAnswers, attempted, completed }) {
+  return (
+    attempted === false &&
+    !completed &&
+    sartDimensions.every(({ key }) => (sartAnswers[key] ?? 4) === 4)
+  )
+}
+
+/** One row per participant and SART task, for one task or for all of them. */
+export function getSARTResponses(
+  answersByUser,
+  taskDefinitions,
+  selectedTaskIndex = ALL_SART_TASKS,
+) {
+  const selectedTasks =
+    selectedTaskIndex === ALL_SART_TASKS
+      ? taskDefinitions
+      : taskDefinitions.filter(({ index }) => index === selectedTaskIndex)
+
+  return Object.values(answersByUser || {}).flatMap((answer, userIndex) =>
+    selectedTasks.flatMap((taskDefinition) => {
+      const taskAnswer = getTaskAnswerForDefinition(
+        answer?.tasks,
+        taskDefinition,
+      )
+      const sartAnswers = taskAnswer?.sartAnswers
+      if (
+        !sartAnswers ||
+        typeof sartAnswers !== 'object' ||
+        Object.keys(sartAnswers).length === 0 ||
+        isUntouchedSART(taskAnswer)
+      ) {
+        return []
+      }
+
+      return [
+        {
+          ...taskAnswer,
+          taskIndex: taskDefinition.index,
+          name: answer.fullName || `Participant ${userIndex + 1}`,
+        },
+      ]
+    }),
+  )
+}
 
 // Calculate SART analytics from response data
 export function getSARTData(sartResponses) {

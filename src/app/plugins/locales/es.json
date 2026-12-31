@@ -3500,6 +3500,18 @@
     "overallAnalyticsDescription": "Ver el análisis general de tu estudio",
     "no": "No",
     "sartAnalytics": "Análisis SART",
+    "sart": {
+      "task": "Tarea",
+      "taskFallback": "Tarea {number}",
+      "allTasks": "Todas las tareas",
+      "taskComparison": "Comparación por tarea",
+      "responses": "Respuestas",
+      "demand": "Demanda",
+      "supply": "Recursos",
+      "understanding": "Comprensión",
+      "saScore": "Puntuación SA",
+      "noAnswers": "Todavía no hay respuestas SART que mostrar."
+    },
     "testDetails": {
       "title": "Detalles del estudio",
       "answerType": "Tipo de respuesta",

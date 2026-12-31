@@ -63,12 +63,12 @@ function readBlob(blob) {
 }
 
 describe('AnswersTimeline', () => {
-  it('downloads the same UTC dates and counts as the chart, including older results', async () => {
+  it('downloads the same local dates and counts as the chart, including older results', async () => {
     const wrapper = mountTimeline([
-      { lastUpdate: '2026-06-18T00:10:00+05:30' },
-      { lastUpdate: Date.parse('2026-02-01T00:00:00Z') },
-      { lastUpdate: '2026-06-17T23:59:59Z' },
-      { lastUpdate: '2026-06-18T00:00:00Z' },
+      { lastUpdate: new Date(2026, 5, 17, 0, 10).toISOString() },
+      { lastUpdate: new Date(2026, 1, 1).getTime() },
+      { lastUpdate: new Date(2026, 5, 17, 23, 59, 59).toISOString() },
+      { lastUpdate: new Date(2026, 5, 18).toISOString() },
       { lastUpdate: 'invalid' },
       {},
     ])
@@ -87,6 +87,39 @@ describe('AnswersTimeline', () => {
       'Date,Number of Answers\n2026-02-01,1\n2026-06-17,2\n2026-06-18,1',
     )
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:timeline')
+    wrapper.unmount()
+  })
+
+  it('plots a late evening answer on the viewer day, not the UTC day', () => {
+    const inUtcMinus3 = (getter) =>
+      function () {
+        return new Date(this.getTime() - 3 * 60 * 60 * 1000)[getter]()
+      }
+    for (const part of ['FullYear', 'Month', 'Date']) {
+      jest
+        .spyOn(Date.prototype, `get${part}`)
+        .mockImplementation(inUtcMinus3(`getUTC${part}`))
+    }
+
+    const wrapper = mountTimeline([
+      { lastUpdate: Date.parse('2026-12-02T22:30:00-03:00') },
+    ])
+    const line = wrapper.findComponent({ name: 'Line' })
+    expect(line.props('data').labels).toEqual(['12/02/2026'])
+    wrapper.unmount()
+  })
+
+  it('plots answers stored with a Firestore timestamp', () => {
+    const date = new Date(2026, 11, 2, 12)
+    const seconds = date.getTime() / 1000
+    const wrapper = mountTimeline([
+      { lastUpdate: { seconds, nanoseconds: 0 } },
+      { lastUpdate: { toDate: () => date } },
+      { lastUpdate: null },
+    ])
+    const line = wrapper.findComponent({ name: 'Line' })
+    expect(line.props('data').labels).toEqual(['12/02/2026'])
+    expect(line.props('data').datasets[0].data).toEqual([2])
     wrapper.unmount()
   })
 

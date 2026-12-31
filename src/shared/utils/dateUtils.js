@@ -144,6 +144,20 @@ export const formatTime = (timestamp) => {
   }
 }
 
+/**
+ * Calendar day of a date in the viewer's time zone, as YYYY-MM-DD.
+ * @param {string|number|Date|object} date - Date, string or Firestore timestamp
+ * @returns {string|null} - Sortable day key or null for a missing/invalid date
+ */
+export const toLocalDayKey = (date) => {
+  const d = parseDateInput(date)
+  if (!d) return null
+
+  const month = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${d.getFullYear()}-${month}-${day}`
+}
+
 export const toSortableTimestamp = (value) => {
   if (!value) return 0
   if (typeof value?.toMillis === 'function') return value.toMillis()

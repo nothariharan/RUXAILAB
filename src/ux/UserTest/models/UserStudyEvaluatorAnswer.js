@@ -90,6 +90,7 @@ export default class UserStudyEvaluatorAnswer {
       postTestAnswer: current.postTestAnswer,
       submitted: current.submitted,
       progress: current.progress,
+      lastUpdate: current.lastUpdate ?? saved.lastUpdate,
       totalTestTimeMs: Math.max(
         Number(saved.totalTestTimeMs) || 0,
         Number(current.totalTestTimeMs) || 0,

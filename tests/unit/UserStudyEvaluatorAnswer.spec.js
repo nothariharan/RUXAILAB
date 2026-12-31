@@ -31,6 +31,15 @@ describe('UserStudyEvaluatorAnswer', () => {
     expect(merged.tasks[0].attempted).toBe(true)
   })
 
+  it('takes the last update of the current progress', () => {
+    const saved = new UserStudyEvaluatorAnswer({ lastUpdate: 123 })
+    const current = new UserStudyEvaluatorAnswer({ lastUpdate: 456 })
+
+    expect(
+      UserStudyEvaluatorAnswer.mergeProgress(saved, current).lastUpdate,
+    ).toBe(456)
+  })
+
   it('preserves saved participant identity when current progress omits it', () => {
     const saved = new UserStudyEvaluatorAnswer({
       userDocId: 'participant-1',

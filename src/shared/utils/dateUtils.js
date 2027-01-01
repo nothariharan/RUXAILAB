@@ -18,7 +18,8 @@ const parseFirestoreTimestamp = (input) => {
     return new Date(ms)
   }
   if (typeof input?._seconds === 'number') {
-    const ms = input._seconds * 1000 + Math.floor((input._nanoseconds || 0) / 1e6)
+    const ms =
+      input._seconds * 1000 + Math.floor((input._nanoseconds || 0) / 1e6)
     return new Date(ms)
   }
   return null
